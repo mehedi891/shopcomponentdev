@@ -1,10 +1,8 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
-import polarisVizStyles from "./styles/polaris-viz.css?url";
 import styles from "./styles/global.css?url";
 export const links = () => {
   return [
     { rel: "stylesheet", href: styles },
-    { rel: "stylesheet", href: polarisVizStyles },
   ];
 };
 export default function App() {

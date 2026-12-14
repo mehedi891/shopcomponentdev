@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import redis from "../utilis/redis.init";
+import { fillDailyGaps } from "../utilis/fillDailyGaps";
 
 export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);
@@ -129,6 +130,10 @@ export const action = async ({ request }) => {
     console.log("error:::", error);
   }
 
+  // Charts get one point per day of the range: days without data are 0
+  const chartRange = { from: dateRange };
+  const externalAnalytics = analuticsFromServer?.result || {};
+
   const result = {
     shopData: {
       plan: shopData?.plan,
@@ -139,11 +144,15 @@ export const action = async ({ request }) => {
     },
     affiliateDataFirstFive: shopData?.affiliates || [],
     totalOrderCount: summary?.count || 0,
-    countByDayMapCartData: countByDayChartData || [],
-    orderdataChart: salesByDayChartData || [],
+    countByDayMapCartData: fillDailyGaps(countByDayChartData, chartRange) || [],
+    orderdataChart: fillDailyGaps(salesByDayChartData, chartRange) || [],
     totalSales: summary?.totalSales || 0,
     dateRange,
-    analyticsData: analuticsFromServer.result || {},
+    analyticsData: {
+      ...externalAnalytics,
+      uniqueVisitorChartData: fillDailyGaps(externalAnalytics.uniqueVisitorChartData, chartRange),
+      addToCartClickChartData: fillDailyGaps(externalAnalytics.addToCartClickChartData, chartRange),
+    },
     averageOrderValue: averageOrderValue || 0,
   }
 

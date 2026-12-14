@@ -4,9 +4,10 @@ import { authenticate } from "../shopify.server";
 import { useEffect, useState } from "react";
 import db from "../db.server";
 import getSymbolFromCurrency from "currency-symbol-map";
-import ClientOnlyCmp from "../components/ClientOnlyCmp/ClientOnlyCmp";
-import { BarChart, LineChart, StackedAreaChart } from "@shopify/polaris-viz";
+import SvgChart from "../components/SvgChart/SvgChart";
+import { formatCompactNumber, formatDateKey } from "../components/SvgChart/chartFormat";
 import redis from "../utilis/redis.init";
+import { fillDailyGaps } from "../utilis/fillDailyGaps";
 import AnalyticsUpgrade from "../components/AnalyticsUpgrade/AnalyticsUpgrade";
 import { PLAN_NAME } from "../constants/constants";
 import { getRemainingTrialDays } from "../utilis/remainTrialDaysCount";
@@ -161,6 +162,10 @@ export const loader = async ({ request }) => {
     console.log("error:::", error);
   }
 
+  // Charts get one point per day of the range: days without data are 0
+  const chartRange = { from: dateRange };
+  const externalAnalytics = analuticsFromServer?.result || {};
+
   const result = {
     shopData: {
       plan: shopData?.plan,
@@ -171,11 +176,15 @@ export const loader = async ({ request }) => {
     },
     affiliateDataFirstFive: shopData?.affiliates || [],
     totalOrderCount: summary?.count || 0,
-    countByDayMapCartData: countByDayChartData || [],
-    orderdataChart: salesByDayChartData || [],
+    countByDayMapCartData: fillDailyGaps(countByDayChartData, chartRange) || [],
+    orderdataChart: fillDailyGaps(salesByDayChartData, chartRange) || [],
     totalSales: summary?.totalSales || 0,
     dateRange,
-    analyticsData: analuticsFromServer.result || {},
+    analyticsData: {
+      ...externalAnalytics,
+      uniqueVisitorChartData: fillDailyGaps(externalAnalytics.uniqueVisitorChartData, chartRange),
+      addToCartClickChartData: fillDailyGaps(externalAnalytics.addToCartClickChartData, chartRange),
+    },
     averageOrderValue: averageOrderValue || 0,
   }
 
@@ -254,6 +263,16 @@ const Analytics = () => {
   }, [fData?.shopData]);
 
   //console.log("disCon:",disabledContentByPlan,'Pro::',disabledContentProPlan);
+
+  // Chart labels
+  const currencySymbol = getSymbolFromCurrency(fData?.shopData?.currencyCode || "USD") || "";
+  const rangeName = showOrderDataRange.title || "Today";
+  const formatDay = (key) => formatDateKey(key);
+  const formatDayLong = (key) => formatDateKey(key, { long: true });
+  const formatMoneyAxis = (value) => `${currencySymbol}${formatCompactNumber(value)}`;
+  const formatMoney = (value) =>
+    `${currencySymbol}${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatCount = (value) => Number(value).toLocaleString();
 
   return (navigation.state === "loading" ? <LoadingSkeleton /> :
     <s-page
@@ -407,26 +426,18 @@ const Analytics = () => {
               </s-stack>
 
 
-              <ClientOnlyCmp>
-                <LineChart
-                  data={[
-                    {
-                      data: fData?.orderdataChart || [],
-                      name: showOrderDataRange.title || 'Today',
-                      color: '#000'
-                    }
-                  ]}
-                  xAxisOptions={{
-                    labelFormatter: (key) => new Date(key).toLocaleDateString(),
-                  }}
-                  yAxisOptions={{
-                    labelFormatter: (value) => `${getSymbolFromCurrency(fData?.shopData?.currencyCode || "USD")}${value}`,
-                  }}
-                  emptyStateText="No Sales found"
-                  errorText="Something went wrong"
-                />
-
-              </ClientOnlyCmp>
+              <SvgChart
+                type="line"
+                data={fData?.orderdataChart}
+                color="#000"
+                seriesName={rangeName}
+                formatX={formatDay}
+                formatTooltipX={formatDayLong}
+                formatY={formatMoneyAxis}
+                formatValue={formatMoney}
+                emptyText="No sales found"
+                ariaLabel="Total sales by day"
+              />
 
 
             </s-box>
@@ -447,31 +458,18 @@ const Analytics = () => {
               </s-stack>
 
 
-              <ClientOnlyCmp>
-                <BarChart
-                  xAxisOptions={{
-                    labelFormatter: (x) => {
-                      return `${x}`
-                    }
-                  }}
-                  emptyStateText="Commision not Found"
-                  yAxisOptions={{
-                    labelFormatter: (y) => {
-                      return `${y}`
-                    }
-                  }}
-                  data={[
-                    {
-                      data: fData?.countByDayMapCartData || [],
-                      color: '#000',
-                      isComparison: false,
-                      name: showOrderDataRange.title || 'Today'
-
-                    },
-                  ]}
-
-                />
-              </ClientOnlyCmp>
+              <SvgChart
+                type="bar"
+                data={fData?.countByDayMapCartData}
+                color="#000"
+                seriesName={rangeName}
+                formatX={formatDay}
+                formatTooltipX={formatDayLong}
+                formatY={formatCompactNumber}
+                formatValue={formatCount}
+                emptyText="No orders found"
+                ariaLabel="Orders by day"
+              />
 
 
             </s-box>
@@ -567,31 +565,18 @@ const Analytics = () => {
                   </s-stack>
 
 
-                  <ClientOnlyCmp>
-                    <StackedAreaChart
-                      xAxisOptions={{
-                        labelFormatter: (x) => {
-                          return `${x}`
-                        }
-                      }}
-                      emptyStateText="Visitor not Found"
-                      yAxisOptions={{
-                        labelFormatter: (y) => {
-                          return `${y}`
-                        }
-                      }}
-                      data={[
-                        {
-                          data: fData?.analyticsData?.uniqueVisitorChartData || [],
-                          color: 'green',
-                          isComparison: true,
-                          name: showOrderDataRange.title || 'Today'
-                        },
-
-                      ]}
-
-                    />
-                  </ClientOnlyCmp>
+                  <SvgChart
+                    type="area"
+                    data={fData?.analyticsData?.uniqueVisitorChartData}
+                    color="green"
+                    seriesName={rangeName}
+                    formatX={formatDay}
+                    formatTooltipX={formatDayLong}
+                    formatY={formatCompactNumber}
+                    formatValue={formatCount}
+                    emptyText="No visitors found"
+                    ariaLabel="Unique visitors"
+                  />
 
 
                 </s-box>
@@ -621,32 +606,18 @@ const Analytics = () => {
                   </s-stack>
 
 
-                  <ClientOnlyCmp>
-                    <LineChart
-                      xAxisOptions={{
-                        labelFormatter: (x) => {
-                          return `${x}`
-                        }
-                      }}
-                      emptyStateText="Commision not Found"
-                      yAxisOptions={{
-                        labelFormatter: (y) => {
-                          return `${y}`
-                        }
-                      }}
-                      data={[
-                        {
-                          data: fData?.analyticsData?.addToCartClickChartData || [],
-                          color: 'green',
-                          isComparison: false,
-                          name: showOrderDataRange.title || 'Today'
-                        },
-
-
-                      ]}
-
-                    />
-                  </ClientOnlyCmp>
+                  <SvgChart
+                    type="line"
+                    data={fData?.analyticsData?.addToCartClickChartData}
+                    color="green"
+                    seriesName={rangeName}
+                    formatX={formatDay}
+                    formatTooltipX={formatDayLong}
+                    formatY={formatCompactNumber}
+                    formatValue={formatCount}
+                    emptyText="No add to cart clicks found"
+                    ariaLabel="Add to cart clicks"
+                  />
 
 
                 </s-box>
