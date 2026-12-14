@@ -2292,7 +2292,7 @@ const UpdateComponent = () => {
                           <s-stack
                             gap="none"
                           >
-                            <s-satck>
+                            <s-stack>
                               <Controller
                                 name="appliesTo"
                                 control={control}
@@ -2315,7 +2315,7 @@ const UpdateComponent = () => {
 
                                 )}
                               />
-                            </s-satck>
+                            </s-stack>
 
                             {watchedValues.appliesTo === APPLIES_TO.bycollection &&
                               <s-box>
