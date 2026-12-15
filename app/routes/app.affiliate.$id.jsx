@@ -5,7 +5,7 @@ import { AFFILIATE_STATUS, COMISSION_CRITERIA, FIXED_COMISSION, TIERED_COMISSION
 import TieredCommission from "../components/TieredCommission/TieredCommission";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { SaveBar, useAppBridge } from "@shopify/app-bridge-react";
+import { SaveBar, useAppBridge } from "../lib/appBridge";
 import { useEffect, useState } from "react";
 import redis from "../utilis/redis.init";
 

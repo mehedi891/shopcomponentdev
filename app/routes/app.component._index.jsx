@@ -4,18 +4,20 @@ import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { useFetcher, useLoaderData, useNavigate, useNavigation } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import db from "../db.server";
-import { useAppBridge } from "@shopify/app-bridge-react";
+import { useAppBridge } from "../lib/appBridge";
 import UpgradeTooltip from "../components/UpgradeTooltip/UpgradeTooltip";
 import { PLAN_NAME } from "../constants/constants";
 import EmptyStateGeneric from "../components/EmptyStateGeneric/EmptyStateGeneric";
 import getSymbolFromCurrency from "currency-symbol-map";
 import { getRemainingTrialDays } from "../utilis/remainTrialDaysCount";
+import { supportModeOf } from "../lib/support/access.server";
 
 
 
 export const loader = async ({ request }) => {
 
-  const { session, admin, billing, redirect } = await authenticate.admin(request);
+  const auth = await authenticate.admin(request);
+  const { session, admin, billing, redirect } = auth;
   const { hasActivePayment, appSubscriptions } = await billing.check();
 
 //  try {
@@ -111,7 +113,8 @@ export const loader = async ({ request }) => {
   // });
 
 
-  if (!shopData?.scAccessToken) {
+  // Not in support mode: opening a page as an agent must not create anything in the merchant's store.
+  if (!shopData?.scAccessToken && !supportModeOf(auth)) {
     const createStorefrontAccessToken = await admin.graphql(
       `#graphql
             mutation StorefrontAccessTokenCreate($input: StorefrontAccessTokenInput!) {
@@ -442,6 +445,7 @@ export default function Component() {
 }
 
 export const action = async ({ request }) => {
+  await authenticate.admin(request);
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
 

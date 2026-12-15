@@ -1,6 +1,7 @@
 import { useNavigate, useNavigation } from "react-router";
 import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { authenticate } from "../shopify.server";
+import { isSupportModePage } from "../lib/support/shared";
 
 
 export const loader = async ({ request }) => {
@@ -39,6 +40,15 @@ export const loader = async ({ request }) => {
 const GetSupport = () => {
   const navgate = useNavigate();
   const navigation = useNavigation();
+
+  const openChat = () => {
+    // Support mode has no chat widget: a chat would reach eFoli support as the merchant.
+    if (isSupportModePage()) {
+      shopify.toast.show("Live chat isn't available in support mode.");
+      return;
+    }
+    window.Tawk_API?.toggle();
+  };
 
   const supportOptions = [
     {
@@ -143,7 +153,7 @@ const GetSupport = () => {
                   <s-text>{item.description}</s-text>
                   {item.isOnclick ?
                     <s-button
-                      onClick={() => { javascript: void (Tawk_API.toggle()) }}
+                      onClick={openChat}
                     >{item.btnText}</s-button>
                     :
                     <s-button

@@ -3,7 +3,7 @@ import { useActionData, useLoaderData, useLocation, useNavigate, useNavigation, 
 import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { Controller, useForm } from "react-hook-form";
 import { useEffect, useRef, useState } from "react";
-import { Modal, SaveBar, useAppBridge } from "@shopify/app-bridge-react";
+import { Modal, SaveBar, useAppBridge } from "../lib/appBridge";
 import { limitTotalVariants } from "../utilis/limitVariants";
 import { authenticate } from "../shopify.server";
 import { fontSize, fontWeight } from "../utilis/staticData";

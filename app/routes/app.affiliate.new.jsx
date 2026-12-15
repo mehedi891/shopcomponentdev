@@ -6,7 +6,7 @@ import { AFFILIATE_STATUS, COMISSION_CRITERIA, FIXED_COMISSION, PLAN_NAME, TIERE
 import TieredCommission from "../components/TieredCommission/TieredCommission";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { SaveBar, useAppBridge } from "@shopify/app-bridge-react";
+import { SaveBar, useAppBridge } from "../lib/appBridge";
 import { useEffect, useState } from "react";
 
 export const loader = async ({ request }) => {

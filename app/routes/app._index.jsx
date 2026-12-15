@@ -4,7 +4,7 @@ import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { useFetcher, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import db from "../db.server";
-import { useAppBridge } from "@shopify/app-bridge-react";
+import { useAppBridge } from "../lib/appBridge";
 import UpgradeTooltip from "../components/UpgradeTooltip/UpgradeTooltip";
 import Instruction from "../components/Instruction/Instruction";
 import { MAX_ALLOWED_COMPONENTS, PLAN_NAME } from "../constants/constants";
@@ -15,11 +15,13 @@ import getSymbolFromCurrency from "currency-symbol-map";
 import redis from "../utilis/redis.init";
 import TempPlanBannerShow from "../components/TempPlanBannerShow/TempPlanBannerShow";
 import { getRemainingTrialDays } from "../utilis/remainTrialDaysCount";
+import { supportModeOf } from "../lib/support/access.server";
 
 
 export const loader = async ({ request }) => {
 
-  const { session, admin, billing, redirect } = await authenticate.admin(request);
+  const auth = await authenticate.admin(request);
+  const { session, admin, billing, redirect } = auth;
   const { hasActivePayment, appSubscriptions } = await billing.check();
 
 
@@ -97,7 +99,8 @@ export const loader = async ({ request }) => {
     }
   }
 
-  if (!shopData?.scAccessToken) {
+  // Not in support mode: opening a page as an agent must not create anything in the merchant's store.
+  if (!shopData?.scAccessToken && !supportModeOf(auth)) {
     const createStorefrontAccessToken = await admin.graphql(
       `#graphql
             mutation StorefrontAccessTokenCreate($input: StorefrontAccessTokenInput!) {

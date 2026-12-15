@@ -50,7 +50,16 @@ module.exports = {
       },
       rules: {
         "react/no-unknown-property": ["error", { ignore: ["variant"] }],
+        // Support mode has no App Bridge: the app's own module falls back to the stand-in there.
+        "no-restricted-imports": [
+          "error",
+          { paths: [{ name: "@shopify/app-bridge-react", message: "Import it from app/lib/appBridge.js, which also works in support mode." }] },
+        ],
       },
+    },
+    {
+      files: ["app/lib/appBridge.js"],
+      rules: { "no-restricted-imports": "off" },
     },
 
     // Typescript
@@ -84,6 +93,8 @@ module.exports = {
         ".graphqlrc.{js,ts}",
         "shopify.server.{js,ts}",
         "**/*.server.{js,ts}",
+        "**/*.test.js",
+        "app/lib/support/testing.js",
       ],
       env: {
         node: true,

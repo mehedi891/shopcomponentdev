@@ -242,3 +242,44 @@ model App {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
+
+// Support mode: what eFoli support agents did in a store through the Support Hub (app/lib/support). Each row is sent to
+// the hub, and again whenever it changes (`revision` goes up). Rows the hub has are deleted after 30 days.
+model SupportAccessLog {
+  id                Int      @id @default(autoincrement())
+  agentId           String // the agent's id in the hub
+  agentEmail        String
+  agentName         String   @default("")
+  shop              String
+  event             String // SESSION_START | SESSION_END | VIEW | ACTION | DENIED
+  method            String
+  path              String
+  payload           String? // submitted data of a change, secrets redacted
+  note              String?
+  responseStatus    Int?
+  ip                String?
+  userAgent         String?
+  occurredAt        DateTime @default(now())
+  revision          Int      @default(1)
+  hubSyncedRevision Int      @default(0)
+
+  @@index([shop, occurredAt])
+  @@index([hubSyncedRevision, revision])
+}
+
+// Store pass ids already accepted, so each pass works once. Kept 10 minutes.
+model SupportHubPass {
+  id     String   @id
+  usedAt DateTime @default(now())
+
+  @@index([usedAt])
+}
+
+// The hub's last answer about each agent (active, NONE | VIEW | EDIT): asked again once it is 5 minutes old, and
+// trusted for 15 minutes while the hub can't be reached.
+model SupportHubAgentStatus {
+  agentId   String   @id
+  active    Boolean
+  access    String
+  checkedAt DateTime
+}

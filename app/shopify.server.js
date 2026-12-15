@@ -8,6 +8,7 @@ import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prism
 import prisma from "./db.server";
 import { MAX_ALLOWED_COMPONENTS, PLAN_NAME } from "./constants/constants"
 import { appthrive } from './appthrive.server';
+import { resolveSupportRequest, supportAdminContext } from "./lib/support/access.server";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
@@ -240,7 +241,18 @@ const shopify = shopifyApp({
 export default shopify;
 export const apiVersion = ApiVersion.October26;
 export const addDocumentResponseHeaders = shopify.addDocumentResponseHeaders;
-export const authenticate = shopify.authenticate;
+
+/**
+ * Every admin page and API route signs in here, so support mode (app/lib/support/access.server.js) hooks in here too and
+ * no route has to know about it. A request from inside Shopify admin goes straight to Shopify's sign-in, before the
+ * support cookie is read. Without the Support Hub settings, every request does.
+ */
+async function authenticateAdmin(request) {
+  const support = await resolveSupportRequest(request, { loadOfflineAdmin: (shop) => shopify.unauthenticated.admin(shop) });
+  return support ? supportAdminContext(support) : shopify.authenticate.admin(request);
+}
+
+export const authenticate = { ...shopify.authenticate, admin: authenticateAdmin };
 export const unauthenticated = shopify.unauthenticated;
 export const login = shopify.login;
 export const registerWebhooks = shopify.registerWebhooks;

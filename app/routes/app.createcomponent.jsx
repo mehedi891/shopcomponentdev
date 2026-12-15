@@ -2,7 +2,7 @@ import { useActionData, useLoaderData, useNavigate, useNavigation, useSubmit } f
 import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { Controller, useForm } from "react-hook-form";
 import { useEffect, useState } from "react";
-import { Modal, SaveBar, useAppBridge } from "@shopify/app-bridge-react";
+import { Modal, SaveBar, useAppBridge } from "../lib/appBridge";
 import { limitTotalVariants } from "../utilis/limitVariants";
 import { authenticate } from "../shopify.server";
 import crypto from "crypto";
@@ -21,10 +21,14 @@ import ColorFieldController from "../components/ColorFieldController/ColorFieldC
 import { escapeHtml, safeStyleText } from "../spc-front-react/spc-front-components/utilities/htmlEscape";
 import { triggerManualWorkflow } from "../appthrive-api.js";
 import {sendShopifyEvent} from "../shopify-events.server";
+import { supportModeOf } from "../lib/support/access.server";
 
 
 export const loader = async ({ request }) => {
-    const { session, redirect, admin } = await authenticate.admin(request);
+    const auth = await authenticate.admin(request);
+    const { session, redirect, admin } = auth;
+    // Opening this page publishes products and a collection to EmbedUp when there are none yet. An agent only looks.
+    const support = supportModeOf(auth);
 
 
     let marketRegions = [];
@@ -119,7 +123,7 @@ export const loader = async ({ request }) => {
 
     const totalPublishSpcJson = await totalPublishSpc.json();
 
-    if (totalPublishSpcJson?.data?.publishedProductsCount?.count === 0) {
+    if (!support && totalPublishSpcJson?.data?.publishedProductsCount?.count === 0) {
         const fiftyPdIdsRes = await admin.graphql(
             `#graphql
             query GetProducts {
@@ -193,7 +197,7 @@ export const loader = async ({ request }) => {
 
     const pulblicationCollectionJson = await pulblicationCollection.json();
 
-    if (pulblicationCollectionJson?.data?.publication?.collections?.edges?.length === 0) {
+    if (!support && pulblicationCollectionJson?.data?.publication?.collections?.edges?.length === 0) {
         const collectionsRes = await admin.graphql(
             `#graphql
               query {
@@ -4197,7 +4201,8 @@ const CreateComponent = () => {
 export default CreateComponent
 
 export const action = async ({ request }) => {
-    const {session} = await authenticate.admin(request);
+    const auth = await authenticate.admin(request);
+    const { session } = auth;
     const formData = await request.formData();
     const data = Object.fromEntries(formData);
     const jsonFields = [
@@ -4264,7 +4269,8 @@ const existingCmp = await db.shop.findUnique({
     if (createComp?.id) {
 
         //appthrive workflow trigger for first create component
-        if(existingCmp?.components?.length === 0){
+        // Not in support mode: it tells AppThrive and Shopify that the merchant created their first component.
+        if(existingCmp?.components?.length === 0 && !supportModeOf(auth)){
         try {
             await triggerManualWorkflow(session.shop, "eu_first_component_created", "wf_BxVvsNKp4QIe");
 

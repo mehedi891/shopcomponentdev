@@ -8,10 +8,14 @@ import { fetchCouponOffer } from "../utilis/couponOffer.server";
 import { ADD_TO_CART_TYPE, BoleanOptions, DISCOUNT_TYPE, MAX_ALLOWED_COMPONENTS, PLAN_NAME, PLAN_PRICE, PLAN_STATUS, PLAN_TYPE, SUBSCRIPTION_DISCOUNT_OFFERS } from "../constants/constants";
 import redis from "../utilis/redis.init";
 import TempPlanBannerShow from "../components/TempPlanBannerShow/TempPlanBannerShow";
+import { supportModeOf } from "../lib/support/access.server";
 
 
 export const loader = async ({ request }) => {
-  const { session, admin, billing } = await authenticate.admin(request);
+  const auth = await authenticate.admin(request);
+  const { session, admin, billing } = auth;
+  // A support agent only looks: the page saves nothing for them.
+  const support = supportModeOf(auth);
   const { appSubscriptions } = await billing.check();
 
   const shopResponse = await admin.graphql(
@@ -78,7 +82,7 @@ export const loader = async ({ request }) => {
   });
 
 
-  if (!shopData?.scAccessToken) {
+  if (!shopData?.scAccessToken && !support) {
     //console.log('creating sc token');
     const createStorefrontAccessToken = await admin.graphql(
       `#graphql
@@ -189,7 +193,7 @@ export const loader = async ({ request }) => {
       if (offerResponse) {
         couponData = offerResponse;
 
-        if (!code && couponData?.code && couponData?.offer) {
+        if (!support && !code && couponData?.code && couponData?.offer) {
           const discovered = couponData.code;
           try {
             await db.shop.update({

@@ -1,4 +1,5 @@
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 
 
 export const action = async ({ request }) => {
@@ -17,6 +18,8 @@ export const action = async ({ request }) => {
 
     case "SHOP_REDACT":
       console.log('SHOP_REDACT');
+      // Support agents' access log: it holds the store's domain and the changes made in it.
+      await db.supportAccessLog.deleteMany({ where: { shop } });
       return new Response("Request received to delete shop data", { status: 200 });
 
     default:

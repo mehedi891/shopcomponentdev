@@ -5,7 +5,7 @@ import LoadingSkeleton from "../components/LoadingSkeleton/LoadingSkeleton";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { useEffect, useState } from "react";
-import { useAppBridge } from "@shopify/app-bridge-react";
+import { useAppBridge } from "../lib/appBridge";
 import { getRemainingTrialDays } from "../utilis/remainTrialDaysCount";
 export const loader = async ({ request }) => {
     const { session, redirect } = await authenticate.admin(request);
@@ -111,9 +111,10 @@ export default Settings
 
 
 export const action = async ({ request }) => {
+    // Sign in before reading the form: support mode logs what was submitted.
+    const { session } = await authenticate.admin(request);
     const formData = await request.formData();
     const appDisabled = formData.get('appDisabled') === 'true' ? true : false;
-    const { session } = await authenticate.admin(request);
 
     const shopData = await db.shop.update({
         where: {
