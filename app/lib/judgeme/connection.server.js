@@ -25,10 +25,20 @@ import { decryptSecret, encryptSecret } from "./secretBox.server.js";
  * @typedef {{ status: "NOT_CONNECTED" | "ACTIVE" | "DISABLED" | "REVOKED", lastEventResult: string | null, lastEventAt: string | null }} JudgemeView
  */
 
-/** The card's content, or null when the store isn't offered the integration. @returns {Promise<JudgemeView | null>} */
+/**
+ * The card's content, or null when the store isn't offered the integration. Never throws: a problem here, such as a
+ * migration that wasn't deployed, hides the card instead of breaking the whole Settings page.
+ * @returns {Promise<JudgemeView | null>}
+ */
 export async function judgemeView(shop, config = judgemeConfig()) {
   if (!config) return null;
-  const row = await prisma.judgemeEmailConnection.findUnique({ where: { shopId: shop.id } });
+  let row;
+  try {
+    row = await prisma.judgemeEmailConnection.findUnique({ where: { shopId: shop.id } });
+  } catch (err) {
+    console.error("[judgeme-email] the Settings card is hidden because the connection can't be read (was `npm run setup` run?):", err?.message);
+    return null;
+  }
   if (!row) return isOfferedTo(config, shop.shopifyDomain) ? { status: "NOT_CONNECTED", lastEventResult: null, lastEventAt: null } : null;
   return { status: row.status, lastEventResult: row.lastEventResult, lastEventAt: row.lastEventAt?.toISOString() ?? null };
 }

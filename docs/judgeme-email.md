@@ -66,7 +66,8 @@ The card shows what happened to the last order:
 | The customer doesn't accept marketing emails | Judge.me may not email this customer |
 | Couldn't read the customer's email address | The **Email** field isn't approved in Shopify. See step 2 above |
 
-Server log lines start with `[judgeme-email]`.
+Server log lines start with `[judgeme-email]`. If the card is missing although the settings are there, look for a line that
+says the connection can't be read: the migration wasn't deployed. Run `npm run setup` and restart the app.
 
 ## Tests
 

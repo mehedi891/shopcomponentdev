@@ -59,6 +59,21 @@ describe("settings", () => {
     assert.equal((await judgemeView(shop, limited)).status, "ACTIVE", "a connected store can always see and end its connection");
     assert.equal(await judgemeView(shop, null), null);
   });
+
+  test("a database problem hides the card and leaves the Settings page working", async () => {
+    const real = prisma.judgemeEmailConnection;
+    const missingTable = { findUnique: async () => { throw new Error("The table `public.JudgemeEmailConnection` does not exist"); } };
+    // The table is missing, and then the Prisma client is older than the schema.
+    for (const broken of [missingTable, undefined]) {
+      Object.defineProperty(prisma, "judgemeEmailConnection", { value: broken, configurable: true, writable: true });
+      try {
+        assert.equal(await judgemeView(shop, config), null);
+      } finally {
+        Object.defineProperty(prisma, "judgemeEmailConnection", { value: real, configurable: true, writable: true });
+      }
+    }
+    assert.equal(logged.filter((line) => line.includes("npm run setup")).length, 2);
+  });
 });
 
 test("saved secrets can be read back only unchanged and with the same key", () => {
