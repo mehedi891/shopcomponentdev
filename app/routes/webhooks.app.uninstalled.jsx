@@ -1,5 +1,6 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { disconnectUninstalled } from "../lib/judgeme/connection.server";
 
 export const action = async ({ request }) => {
   const { shop, session, topic } = await authenticate.webhook(request);
@@ -53,6 +54,9 @@ export const action = async ({ request }) => {
   }
 
   console.log(`Deleted session for ${shop}`);
+
+  // Last, because it waits for Judge.me Email.
+  await disconnectUninstalled(shop);
 
   return new Response();
 };

@@ -3,7 +3,8 @@ import { renderToPipeableStream } from "react-dom/server";
 import { ServerRouter } from "react-router";
 import { createReadableStreamFromReadable } from "@react-router/node";
 import { isbot } from "isbot";
-import { addDocumentResponseHeaders } from "./shopify.server";
+import { addDocumentResponseHeaders, unauthenticated } from "./shopify.server";
+import { startJudgemeSender } from "./lib/judgeme/delivery.server";
 import { finishSupportRequestLog, supportPageHeaders } from "./lib/support/access.server";
 import { startSupportLogUpkeep } from "./lib/support/hubLogs.server";
 import { hideStorePassInServerLog } from "./lib/support/serverLog.server";
@@ -19,6 +20,9 @@ export const instrumentations = [supportRequestInstrumentation];
 // store passes out of the server's own request log.
 startSupportLogUpkeep();
 hideStorePassInServerLog();
+
+// Judge.me Email: send waiting orders in the background (nothing unless the integration is set up).
+startJudgemeSender((shop) => unauthenticated.admin(shop));
 
 export default async function handleRequest(
   request,

@@ -4,6 +4,7 @@ import { COMISSION_CRITERIA } from "../constants/constants";
 import { calculateFixedCommission, calculateTierCommission } from "../utilis/calculateCommission";
 import { triggerManualWorkflow, updateMerchantEnrichment } from '../appthrive-api.js';
 import { sendShopifyEvent } from '../shopify-events.server.js';
+import { queueEmbeddedOrder } from '../lib/judgeme/delivery.server.js';
 
 export const action = async ({ request }) => {
   const { payload, shop } = await authenticate.webhook(request);
@@ -149,6 +150,8 @@ export const action = async ({ request }) => {
 
       }
     });
+
+    await queueEmbeddedOrder({ shopId, componentId, orderId: payload?.admin_graphql_api_id, createdAt: payload?.created_at });
 
     const shopData = await db.shop.findUnique({
       where: { shopifyDomain: shop },

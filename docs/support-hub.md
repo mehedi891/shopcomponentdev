@@ -35,7 +35,8 @@ After setting them, deploy the migration (`prisma migrate deploy`, part of `npm 
   that doesn't sign in has no access check and no log.
 - **Only the merchant may do some things.** Billing, coupons and anything that contacts someone as the merchant are
   refused for every agent. Add new ones to `RESERVED_ROUTES` in `access.server.js`. Today: plan changes, coupons, the
-  purchase page, the AppThrive test page and deleting storefront tokens.
+  purchase page, the AppThrive test page and deleting storefront tokens. Connecting and disconnecting Judge.me Email is
+  refused in the action of `app.settings.jsx` instead, because agents may use the rest of that page.
 - **A view-only agent can't send anything but GET.** Send new reads as GET. If a read must be a POST, and nothing in its
   action writes, add it to `READ_ONLY_POSTS`. Today: `/api/analytics`.
 - **Loaders must not change the store for an agent.** Opening a page creates a storefront token, publishes products or

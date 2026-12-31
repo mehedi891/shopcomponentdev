@@ -20,6 +20,8 @@ export const action = async ({ request }) => {
       console.log('SHOP_REDACT');
       // Support agents' access log: it holds the store's domain and the changes made in it.
       await db.supportAccessLog.deleteMany({ where: { shop } });
+      // Normally gone since the uninstall: the access token for the store's Judge.me Email.
+      await db.judgemeEmailConnection.deleteMany({ where: { shop: { shopifyDomain: shop } } });
       return new Response("Request received to delete shop data", { status: 200 });
 
     default:

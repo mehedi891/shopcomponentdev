@@ -7,8 +7,13 @@ import db from "../db.server";
 import { useEffect, useState } from "react";
 import { useAppBridge } from "../lib/appBridge";
 import { getRemainingTrialDays } from "../utilis/remainTrialDaysCount";
+import JudgemeEmailCard from "../components/JudgemeEmailCard/JudgemeEmailCard";
+import { isOfferedTo, judgemeConfig } from "../lib/judgeme/api.server";
+import { disconnect, judgemeView, startConnect } from "../lib/judgeme/connection.server";
+import { supportModeOf } from "../lib/support/access.server";
 export const loader = async ({ request }) => {
-    const { session, redirect } = await authenticate.admin(request);
+    const auth = await authenticate.admin(request);
+    const { session, redirect } = auth;
 
     const shop = await db.shop.findUnique({
         where: {
@@ -40,12 +45,13 @@ export const loader = async ({ request }) => {
 
     return {
         shopData: shop,
-
+        judgemeEmail: await judgemeView(shop),
+        isSupportAgent: Boolean(supportModeOf(auth)),
     };
 }
 
 const Settings = () => {
-    const { shopData } = useLoaderData();
+    const { shopData, judgemeEmail, isSupportAgent } = useLoaderData();
     const shopify = useAppBridge();
     const navigation = useNavigation();
     const navigate = useNavigate();
@@ -88,7 +94,7 @@ const Settings = () => {
                     <s-button onClick={() => navigate("/app")} accessibilityLabel="Back to affiliate" icon="arrow-left" variant="tertiary"></s-button>
                     <s-heading>Settings</s-heading>
                 </s-stack>
-                <s-stack padding="large-100 none large none">
+                <s-stack padding="large-100 none large none" gap="base">
                     <s-section>
                         <s-choice-list
                             label="Disable App"
@@ -101,6 +107,7 @@ const Settings = () => {
                             <s-choice defaultSelected={disableApp === "yes"} value="yes">Yes</s-choice>
                         </s-choice-list>
                     </s-section>
+                    {judgemeEmail && <JudgemeEmailCard view={judgemeEmail} isSupportAgent={isSupportAgent} />}
                 </s-stack>
             </s-query-container>
         </s-page>
@@ -110,10 +117,34 @@ const Settings = () => {
 export default Settings
 
 
+/** Connect or disconnect Judge.me Email. Connecting returns the address of its approval page. */
+async function judgemeEmailAction(intent, shopifyDomain) {
+    try {
+        const config = judgemeConfig();
+        const shop = await db.shop.findUnique({ where: { shopifyDomain }, select: { id: true } });
+        if (!config || !shop) return { intent, success: false };
+        if (intent === 'judgeme-disconnect') return { intent, success: await disconnect(shop.id) };
+        if (!isOfferedTo(config, shopifyDomain)) return { intent, success: false };
+        return { intent, success: true, authorizeUrl: await startConnect(config, shop.id) };
+    } catch (error) {
+        console.error('[judgeme-email]', intent, 'failed:', shopifyDomain, error?.message);
+        return { intent, success: false };
+    }
+}
+
 export const action = async ({ request }) => {
     // Sign in before reading the form: support mode logs what was submitted.
-    const { session } = await authenticate.admin(request);
+    const auth = await authenticate.admin(request);
+    const { session } = auth;
     const formData = await request.formData();
+
+    const intent = formData.get('intent');
+    if (intent === 'judgeme-connect' || intent === 'judgeme-disconnect') {
+        // It decides whether the store's customers are emailed, so only the merchant may change it.
+        if (supportModeOf(auth)) return { intent, success: false };
+        return judgemeEmailAction(intent, session.shop);
+    }
+
     const appDisabled = formData.get('appDisabled') === 'true' ? true : false;
 
     const shopData = await db.shop.update({

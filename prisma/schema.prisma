@@ -136,6 +136,9 @@ model Shop {
   affiliates               Affiliate[]
   shopOrdersByMonth        ShopOrdersByMonth[]
   orders                   Order[]
+  judgemeEmailConnection   JudgemeEmailConnection?
+  judgemeEmailAttempts     JudgemeEmailConnectAttempt[]
+  judgemeEmailEvents       JudgemeEmailEvent[]
   totalOrderCount          Int?                @default(0)
   totalOrderValue          Float?              @default(0.00)
   createdAt                DateTime            @default(now())
@@ -282,4 +285,46 @@ model SupportHubAgentStatus {
   active    Boolean
   access    String
   checkedAt DateTime
+}
+
+// Judge.me Email (app/lib/judgeme): a store's connection. No row means not connected.
+model JudgemeEmailConnection {
+  id              Int       @id @default(autoincrement())
+  shopId          Int       @unique
+  shop            Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  accessToken     String // encrypted with INTEGRATION_TOKEN_KEY
+  status          String // ACTIVE | DISABLED (turned off in Judge.me Email) | REVOKED (has to connect again)
+  statusChangedAt DateTime // older webhooks from Judge.me are ignored
+  connectedAt     DateTime // orders from before this are never sent
+  eventsVersion   Int // the version of our event list this store was sent
+  lastEventResult String?
+  lastEventAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// A merchant who is on Judge.me Email's approval page. Used once, and valid for 25 minutes.
+model JudgemeEmailConnectAttempt {
+  id           String   @id // SHA-256 of the OAuth `state`
+  shopId       Int
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  codeVerifier String // encrypted with INTEGRATION_TOKEN_KEY
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Orders waiting to be sent to Judge.me Email. Ids only, never the customer's email address. Deleted once sent.
+model JudgemeEmailEvent {
+  id          Int      @id @default(autoincrement())
+  shopId      Int
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  orderId     String   @unique
+  componentId Int?
+  tries       Int      @default(0)
+  nextTryAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([nextTryAt])
+  @@index([shopId])
 }
